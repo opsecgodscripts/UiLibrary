@@ -4565,9 +4565,19 @@ end
 local function hasHumanoid(model)
 	return child(model, "Humanoid") ~= nil or child(model, "AnimationController") ~= nil
 end
-
+-- "World.Live" or "World/Live" -> workspace.World.Live
+local function folderAt(path)
+	local current = workspace
+	for part in tostring(path):gmatch("[^%./]+") do
+		current = child(current, part)
+		if not current then
+			return nil
+		end
+	end
+	return current
+end
 -- workspace folders games keep their characters in; checked in this order
-Library.CharacterFolders = { "Characters", "Alive", "Live", "Entities" }
+Library.CharacterFolders = { "World.Live", "Characters", "Alive", "Live", "Entities" }
 
 -- Games whose character models aren't named after the player can tell the tracker how to find them:
 --   Library.LocalCharacter = function() return yourModel end
@@ -4610,13 +4620,13 @@ local function listedNPCs()
 	end
 	local list = {}
 	for _, folderName in ipairs(Library.CharacterFolders or {}) do
-		local folder = child(workspace, folderName)
+		local folder = folderAt(folderName)
 		local ok, kids = pcall(function()
 			return folder and folder:GetChildren() or {}
 		end)
 		for _, model in ipairs(ok and kids or {}) do
 			local name = prop(model, "Name")
-			if name and not child(Players, name) and hasHumanoid(model) then
+			if name and not child(Players, cleanModelName(name)) and hasHumanoid(model) then
 				list[#list + 1] = { Name = name, Model = model }
 			end
 		end
@@ -4643,7 +4653,7 @@ function Library.FindCharacter(name)
 		return character
 	end
 	for _, folderName in ipairs(Library.CharacterFolders or {}) do
-		local folder = child(workspace, folderName)
+		local folder = folderAt(folderName)
 		local direct = child(folder, name) or child(folder, "." .. name)
 		if direct and hasHumanoid(direct) then
 			return direct
@@ -4702,11 +4712,11 @@ function Library.FindByPath(path)
 		if found then
 			break
 		end
-		local inFolder = { folderName }
-		for _, part in ipairs(parts) do
-			inFolder[#inFolder + 1] = part
+	local inFolder = {}
+	for p in folderName:gmatch("[^%./]+") do
+		inFolder[#inFolder + 1] = p
 		end
-		found = walk(inFolder)
+	for _, part in ipairs(parts) do
 	end
 	if not found and #parts == 1 then
 		found = Library.FindCharacter(parts[1])
@@ -4716,16 +4726,13 @@ function Library.FindByPath(path)
 	if not found and not path:find("/") and path:find("%.") then
 		found = child(workspace, path)
 		for _, folderName in ipairs(Library.CharacterFolders or {}) do
-			found = found or child(child(workspace, folderName), path)
+			found = found or child(folderAt(folderName), path)
 		end
 	end
 	return found
 end
 
--- world -> screen: direct reads (the whole frame runs inside one pcall), camera math by hand
 local Cam = { lastFov = nil, tf = 1, slowAt = 0 }
--- reading game values is the expensive part in Matcha: the camera object, viewport size
--- and FOV are refreshed twice a second, only the CFrame is read every frame
 function Cam.update(t)
 	if not Cam.cam or t >= Cam.slowAt then
 		Cam.slowAt = t + 0.5
