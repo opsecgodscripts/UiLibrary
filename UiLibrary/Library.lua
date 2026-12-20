@@ -4712,11 +4712,14 @@ function Library.FindByPath(path)
 		if found then
 			break
 		end
-	local inFolder = {}
-	for p in folderName:gmatch("[^%./]+") do
-		inFolder[#inFolder + 1] = p
+		local inFolder = {}
+		for p in folderName:gmatch("[^%./]+") do
+			inFolder[#inFolder + 1] = p
 		end
-	for _, part in ipairs(parts) do
+		for _, part in ipairs(parts) do
+			inFolder[#inFolder + 1] = part
+		end
+		found = walk(inFolder)
 	end
 	if not found and #parts == 1 then
 		found = Library.FindCharacter(parts[1])
