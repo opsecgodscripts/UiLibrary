@@ -1,108 +1,3 @@
---[[
-	UiLibrary - a dark, two-column UI library for Roblox, drawn with the Drawing API.
-
-	Works in executors that only have Drawing (Matcha and similar): no ScreenGui,
-	no Instance.new, no TweenService. Everything is redrawn every frame and input
-	is read with ismouse1pressed / iskeypressed.
-
-	Load it straight from GitHub (test.lua shows every element):
-
-	  local Library = loadstring(game:HttpGet(
-	      "https://raw.githubusercontent.com/opsecgodscripts/UiLibrary/refs/heads/main/UiLibrary/Library.lua"
-	  ))()
-
-	WINDOW
-	  Library:CreateWindow({ Title, Subtitle, Version, Logo, ToggleKey, Theme, Font, Size, Folder, MaxFps,
-	                         AutoSave, UniversalTab, OnUnload })                      -> Window
-	    Version    text shown bottom-right of the footer, e.g. "v1.0.0" (a "v" is added if missing)
-	    Logo       link to a PNG / JPG / WebP, drawn 20 x 20 in the top-left
-	    ToggleKey  "RightShift", "Insert", "F1", "K" ... a virtual-key number (0xA1) or an Enum.KeyCode
-	    Theme      "Default", "Tung", "Dark", "Light", "Midnight", "Ocean", "Forest", "Amethyst",
-	               "Crimson", or a table of colors
-	    Font       "UI" (default), "Plex", "System" or "Monospace"
-	    Size       a width, or Vector2 / UDim2 (default 450 x 557); grows taller only when needed
-	    Folder     where settings are saved (default: the Title)
-	    MaxFps     starting FPS cap (default unlimited); changeable in the UI tab
-
-	  Window:CreateTab({ Name, Icon })         Window:SelectTab(tab)     Window:Toggle([visible])
-	  Window:Notify(title, text, duration)     Window:SetStatus(text, connected)
-	  Window:SetTitle(title, subtitle)         Window:SetTheme(name | table)   Window:SetFont(name)
-	  Window:SetVersion(text)
-	  Window:SetToggleKey(key)                 Window:SetFpsCap(number | nil)
-	  Window:OnDestroy(fn)                     -- runs on Unload and when the script is run again
-	  Window:Destroy()                         Window.Flags[flag] -- current value of every flagged element
-	  Window.Running / Window.Visible
-
-	TABS AND SECTIONS
-	  Tab:CreateSection({ Name, Side = "Left" | "Right" })                           -> Section
-	  Tab:CreateMultiSection({ Side })                                              -> MultiSection
-	    MultiSection:AddSection(name) -> Section     (the names are tabs in the header; click to switch)
-	    MultiSection:Select(name | section)          Section:Select()
-	  Tab:Select()
-
-	ELEMENTS (every one has :SetVisible(bool); Set(value, true) changes it without firing Callback)
-	  Section:AddToggle({ Name, Default, Flag, Callback, Keybind, KeybindMode = "Toggle" | "Hold" })
-	                                                                   -> :Set(bool) :Get() :AddColorPicker(config)
-	    The checkbox is on the left; the key box and colour swatches sit on the right of the row.
-	    Keybind = "F" (or "None" to start unbound) flips the toggle even when the UI is hidden.
-	  Section:AddColorPicker({ Name, Default = Color3, Flag, Callback })    -> :Set(Color3) :Get()
-	  Toggle:AddColorPicker({ Default, Flag, Callback })                   -> the same, on the toggle's row
-	    Click the swatch: a panel opens on top with hue / saturation / brightness bars and quick colours.
-	    Flags hold the Color3; settings store it as "#RRGGBB".
-	  Section:AddSlider({ Name, Min, Max, Default, Increment, Suffix, Flag, Callback }) -> :Set(n) :Get()
-	    Click the value to type a number.
-	  Section:AddDropdown({ Name, Options, Default, Multi, Flag, Callback })
-	                                                                   -> :Set(value) :Get() :Refresh(options, keep)
-	  Section:AddTextbox({ Name, Default, Placeholder, Numeric, MaxLength, ClearOnFocus, Live, Flag, Callback })
-	                                                                   -> :Set(text) :Get()
-	    Callback(text, submitted) fires on Enter or clicking away (every keystroke with Live = true).
-	    Click or drag to place the caret / highlight; arrows, Home, End, Delete; Shift extends the selection;
-	    Ctrl+A / C / X / V (paste needs an executor that can read the clipboard).
-	  Section:AddKeybind({ Name, Default, Mode = "Press" | "Toggle" | "Hold", Menu, Flag, Callback, ChangedCallback })
-	                                                                   -> :Set(key) :Get() :GetState()
-	    Click the key box, then press a key. Escape cancels, Backspace clears. Menu = true: show / hide key.
-	  Section:AddButton({ Name, Callback })                            -> :SetText(text)
-	  Section:AddLabel(text)                                           -> :Set(text)
-	  Section:AddStatus({ Name, Value })                               -> :Set(value, [color])  "Name ..... value"
-	  Section:AddList({ Rows, Empty, OnClick })                        -> :SetItems({ { Text, Right, Value, Color }, ... })
-
-	  Callbacks only fire when the user changes a value or you call :Set(), not on creation.
-
-	SAVING
-	  Every element with a Flag is saved to <Folder>/settings.json and restored the next time the
-	  script runs. Save = false on an element skips it; Config = false keeps it out of configs;
-	  AutoSave = false on the window turns saving off.
-	  Window:SaveConfig(name) :LoadConfig(name) :RenameConfig(old, new) :DeleteConfig(name)
-	  Window:ListConfigs()  Window:SaveSettings()  Window:AddConfigSection(tab, side)
-
-	BUILT-IN UI TAB
-	  Every window gets a last tab ("UI") with Theme, Font, Menu Key, FPS Cap, Show Performance,
-	  Notifications, Animation Tracker, Hide UI, Unload and Configs. UniversalTab = false leaves it
-	  out; UniversalTab = { Name, Icon } renames it. Window.UniversalTab is the tab.
-
-	ANIMATION TRACKER (Window:OpenAnimationTracker(), also a button in the UI tab)
-	  Lists the animations a character plays and can draw them over the character.
-	  Library.AnimationNames = { ["id"] = "M1" }   names shown next to IDs
-	  Library.TrackerIgnore  = { ["id"] = true }   IDs to hide
-	  Library.AnimationProvider(model)             optional reader: return { { Id, Time, Key }, ... }
-	  Library.CharacterFolders                     workspace folders searched for characters
-	  Library.LocalCharacter()                     optional: returns your character, for games that don't
-	                                               name it after your username
-	  Library.ListCharacters()                     optional: { { Name, Model }, ... } of the other players
-	                                               (the tracker's Player list)
-	  Library.ListNPCs()                           optional: the same for NPCs (the tracker's NPC list;
-	                                               default: non-players in the CharacterFolders)
-
-	HELPERS
-	  Library.GetPing() -> ms or nil      Library.GetPlayingAnimations(model)
-	  Library.FindCharacter(name)         Library.FindByPath("Characters/Name")
-	  Library.ToHex(Color3)  Library.FromHex("#RRGGBB")
-	  Library.MaxRedrawRate (360) / Library.IdleRedrawRate (30) limit UI redraws.
-
-	Icons are short text. Stick to plain ASCII (">", "+", "*", "#"): the Drawing font may not have
-	symbols or emoji.
-]]
-
 local Library = {}
 Library.Version = "2.1.0"
 Library.CharWidth = nil -- override the estimated character width (fraction of text size) if text looks off
@@ -4544,14 +4439,14 @@ function Mem.load()
 		Animation = g("AnimationTrack", "Animation"),
 		NodeNext = 0x10,
 	}
-	for k, v in pairs() do
+	for k, v in pairs(offsets) do
 		if type(v) ~= "number" then
 			log("animation tracker: offset missing:", k)
 			return nil
 		end
 	end
-	Mem. = 
-	return 
+	Mem.offsets = offsets
+	return offsets
 end
 
 local function readPointer(addr)
