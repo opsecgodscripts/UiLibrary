@@ -4483,9 +4483,9 @@ end
 --==============================================================================
 -- Reading what a character is playing. In order:
 --   1. Library.AnimationProvider(model) if a script sets one; return { { Id = "123", Time = 0.4, Key = track }, ... }
---   2. memory_read + offsets (Matcha)
+--   2. memory_read +  (Matcha)
 --   3. Animator:GetPlayingAnimationTracks()
-Library.OffsetsUrl = "https://offsets.imtheo.lol/Offsets.json"
+Library.Url = "https://getvexor.fyi/offsets.hpp"
 
 local function toNumber(v)
 	if type(v) == "number" then
@@ -4495,6 +4495,22 @@ local function toNumber(v)
 		return tonumber(v) or tonumber((v:gsub("^0[xX]", "")), 16)
 	end
 	return nil
+end
+
+local function parseHpp(body)
+	local o, ns = {}, nil
+	for line in body:gmatch("[^\r\n]+") do
+		local name = line:match("namespace%s+([%w_]+)")
+		if name then
+			o[name] = o[name] or {}
+			ns = o[name]
+		end
+		local k, v = line:match("uintptr_t%s+([%w_]+)%s*=%s*(0x%x+)")
+		if k and ns then
+			ns[k] = tonumber(v)
+		end
+	end
+	return o
 end
 
 local Mem = { tried = false, offsets = nil, animCache = {}, animCacheN = 0 }
@@ -4508,10 +4524,10 @@ function Mem.load()
 		return nil
 	end
 	local ok, body = pcall(function()
-		return game:HttpGet(Library.OffsetsUrl)
+		return game:HttpGet(Library.Url)
 	end)
-	local data = ok and Json.decode(body) or nil
-	local o = type(data) == "table" and data.Offsets or nil
+	local data = ok and parseHpp(body) or nil
+	local o = type(data) == "table" and data or nil
 	if type(o) ~= "table" then
 		log("animation tracker: couldn't download offsets")
 		return nil
@@ -4528,14 +4544,14 @@ function Mem.load()
 		Animation = g("AnimationTrack", "Animation"),
 		NodeNext = 0x10,
 	}
-	for k, v in pairs(offsets) do
+	for k, v in pairs() do
 		if type(v) ~= "number" then
 			log("animation tracker: offset missing:", k)
 			return nil
 		end
 	end
-	Mem.offsets = offsets
-	return offsets
+	Mem. = 
+	return 
 end
 
 local function readPointer(addr)
